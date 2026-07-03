@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VLSI Placement Prep</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0A0E1A;--bg2:#111827;--card:#1E2D4A;--card2:#162238;
+  --accent:#F5A623;--blue:#4A90D9;--green:#2ECC71;--red:#E74C3C;
+  --text:#E8EDF5;--text2:#94A3B8;--border:#2A3F5F;
+  --mono:'JetBrains Mono',monospace;--sans:'Inter',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);display:flex;height:100vh;overflow:hidden;font-size:14px}
+
+/* SIDEBAR */
+.sidebar{width:250px;min-width:250px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sidebar-header{padding:20px 16px 14px;border-bottom:1px solid var(--border)}
+.logo{font-family:var(--mono);font-size:10px;color:var(--accent);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px}
+.sidebar-header h1{font-size:15px;font-weight:600;line-height:1.3}
+.subtitle{font-size:11px;color:var(--text2);margin-top:4px;font-family:var(--mono)}
+.progress-wrap{padding:12px 16px;border-bottom:1px solid var(--border)}
+.progress-label{font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:6px;display:flex;justify-content:space-between}
+.progress-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--green));border-radius:2px;transition:width .4s}
+.nav-scroll{flex:1;overflow-y:auto;padding:8px 0}
+.nav-scroll::-webkit-scrollbar{width:4px}
+.nav-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.week-label{font-size:10px;font-family:var(--mono);color:var(--accent);letter-spacing:1.5px;text-transform:uppercase;padding:10px 16px 4px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 16px;cursor:pointer;transition:background .15s;border-left:2px solid transparent}
+.nav-item:hover{background:rgba(245,166,35,.06)}
+.nav-item.active{background:rgba(245,166,35,.1);border-left-color:var(--accent)}
+.day-num{font-family:var(--mono);font-size:10px;color:var(--text2);min-width:28px}
+.day-title{font-size:12px;flex:1;line-height:1.3}
+.gate-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--border);flex-shrink:0}
+.gate-dot.passed{background:var(--green);border-color:var(--green)}
+.gate-dot.open{background:var(--accent);border-color:var(--accent)}
+
+/* MAIN */
+.main-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.stats-bar{display:flex;gap:20px;padding:10px 28px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+.stat{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--text2)}
+.stat .val{color:var(--text);font-weight:700}
+.stat-dot{width:6px;height:6px;border-radius:50%}
+.main{flex:1;overflow-y:auto}
+.main::-webkit-scrollbar{width:6px}
+.main::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.main-header{padding:20px 28px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:10}
+.breadcrumb{font-family:var(--mono);font-size:10px;color:var(--text2);letter-spacing:1px;margin-bottom:6px}
+.main-header h2{font-size:20px;font-weight:600;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gate-badge{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:3px;font-weight:500;cursor:pointer;white-space:nowrap}
+.gate-badge.passed{background:rgba(46,204,113,.15);color:var(--green);border:1px solid rgba(46,204,113,.3)}
+.gate-badge.open{background:rgba(245,166,35,.15);color:var(--accent);border:1px solid rgba(245,166,35,.3)}
+.gate-badge:hover{opacity:.8}
+.main-body{padding:24px 28px}
+
+/* TABS */
+.tab-bar{display:flex;gap:2px;margin-bottom:16px;border-bottom:1px solid var(--border)}
+.tab{padding:8px 14px;font-size:12px;font-family:var(--mono);color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+
+/* CONCEPTS */
+.concept-card{background:var(--card2);border:1px solid var(--border);border-radius:6px;padding:16px 18px;margin-bottom:12px;line-height:1.7;color:var(--text2);font-size:13px}
+.concept-title{color:var(--text);font-weight:600;margin-bottom:10px;font-size:14px}
+.concept-body{white-space:pre-wrap}
+.concept-code{background:#070B14;border:1px solid var(--border);border-radius:6px;padding:14px 16px;font-family:var(--mono);font-size:12px;color:#A8C7FA;overflow-x:auto;line-height:1.6;white-space:pre-wrap;margin-top:8px}
+
+/* RULES */
+.rule-list{list-style:none;display:flex;flex-direction:column;gap:8px}
+.rule-list li{display:flex;align-items:flex-start;gap:10px;font-size:13px;color:var(--text2);line-height:1.5}
+.rule-list li::before{content:'▸';color:var(--accent);font-size:10px;margin-top:3px;flex-shrink:0}
+
+/* PROBLEMS */
+.problem{background:var(--card);border:1px solid var(--border);border-radius:6px;margin-bottom:10px;overflow:hidden}
+.problem-header{padding:12px 16px;display:flex;align-items:flex-start;gap:12px;cursor:pointer;user-select:none}
+.problem-header:hover{background:rgba(255,255,255,.02)}
+.p-num{font-family:var(--mono);font-size:11px;color:var(--accent);font-weight:700;min-width:24px;margin-top:1px}
+.p-q{flex:1;font-size:13px;color:var(--text);line-height:1.5}
+.p-toggle{font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap;margin-top:2px}
+.p-answer{padding:12px 16px 14px 52px;font-size:12px;color:var(--text2);line-height:1.7;display:none;border-top:1px solid var(--border)}
+.p-answer.open{display:block}
+
+/* GATE STATUS */
+.gate-box{border-radius:6px;padding:16px;margin-bottom:14px;border:1px solid}
+.gate-box.passed{background:rgba(46,204,113,.07);border-color:rgba(46,204,113,.25)}
+.gate-box.open{background:rgba(245,166,35,.07);border-color:rgba(245,166,35,.25)}
+.gate-box-title{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px}
+.gate-box.passed .gate-box-title{color:var(--green)}
+.gate-box.open .gate-box-title{color:var(--accent)}
+.gate-box-text{color:var(--text2);font-size:13px;line-height:1.6}
+.toggle-btn{font-family:var(--mono);font-size:11px;padding:7px 14px;border-radius:4px;border:1px solid var(--border);background:var(--card);color:var(--text2);cursor:pointer;transition:all .15s;margin-top:10px}
+.toggle-btn:hover{border-color:var(--accent);color:var(--accent)}
+.save-note{margin-top:10px;font-size:11px;color:var(--text2);font-family:var(--mono)}
+
+/* LOADING / ERROR */
+.center-msg{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--text2);font-family:var(--mono);font-size:13px;gap:12px}
+.spinner{width:28px;height:28px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">M.Tech VLSI</div>
+    <h1 id="siteTitle">Placement Prep</h1>
+    <div class="subtitle" id="siteSubtitle">Loading...</div>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-label">
+      <span id="phaseLabel">Phase 1</span>
+      <span id="gateCount">—</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+  </div>
+  <div class="nav-scroll" id="navList"></div>
+</div>
+
+<div class="main-wrap">
+  <div class="stats-bar" id="statsBar">
+    <div class="stat"><div class="stat-dot" style="background:var(--green)"></div><span class="val" id="sPassed">—</span> gates passed</div>
+    <div class="stat"><div class="stat-dot" style="background:var(--accent)"></div><span class="val" id="sOpen">—</span> open</div>
+    <div class="stat"><div class="stat-dot" style="background:var(--blue)"></div><span id="sPhase">Loading...</span></div>
+  </div>
+  <div class="main" id="mainPanel">
+    <div class="center-msg"><div class="spinner"></div><span>Loading content...</span></div>
+  </div>
+</div>
+
+<script>
+// ── GLOBALS ──────────────────────────────────────────────────────────────────
+let DATA = null;
+let activeDay = 1;
+let openAnswers = {};
+const GATE_KEY = 'vlsi_gates_v2';
+
+// ── STORAGE ──────────────────────────────────────────────────────────────────
+function loadGates() {
+  try { return JSON.parse(localStorage.getItem(GATE_KEY) || '{}'); }
+  catch(e) { return {}; }
+}
+function saveGate(id, status) {
+  const g = loadGates();
+  g[id] = status;
+  try { localStorage.setItem(GATE_KEY, JSON.stringify(g)); } catch(e) {}
+}
+function getGate(id) {
+  const saved = loadGates();
+  if (saved[id] !== undefined) return saved[id];
+  const d = DATA.days.find(x => x.id === id);
+  return d ? d.gate : 'pending';
+}
+function toggleGate(id) {
+  const cur = getGate(id);
+  saveGate(id, cur === 'passed' ? 'open' : 'passed');
+  buildNav();
+  renderMain();
+}
+
+// ── NAV ──────────────────────────────────────────────────────────────────────
+function buildNav() {
+  const nav = document.getElementById('navList');
+  let lastWeek = '';
+  let html = '';
+  const passed = DATA.days.filter(d => getGate(d.id) === 'passed').length;
+  const total = DATA.days.length;
+
+  DATA.days.forEach(d => {
+    const gate = getGate(d.id);
+    const weekKey = d.week + ' — ' + d.weekTitle;
+    if (weekKey !== lastWeek) {
+      html += `<div class="week-label">${d.week} — ${d.weekTitle}</div>`;
+      lastWeek = weekKey;
+    }
+    html += `<div class="nav-item ${d.id===activeDay?'active':''}" onclick="selectDay(${d.id})">
+      <span class="day-num">D${String(d.id).padStart(2,'0')}</span>
+      <span class="day-title">${d.title}</span>
+      <div class="gate-dot ${gate}"></div>
+    </div>`;
+  });
+  nav.innerHTML = html;
+
+  document.getElementById('gateCount').textContent = `${passed}/${total} passed`;
+  document.getElementById('progressFill').style.width = `${(passed/total)*100}%`;
+  document.getElementById('sPassed').textContent = passed;
+  document.getElementById('sOpen').textContent = DATA.days.filter(d => getGate(d.id) === 'open').length;
+}
+
+// ── SELECT DAY ───────────────────────────────────────────────────────────────
+function selectDay(id) {
+  activeDay = id;
+  openAnswers = {};
+  buildNav();
+  renderMain();
+}
+
+// ── RENDER MAIN ──────────────────────────────────────────────────────────────
+function renderMain() {
+  const d = DATA.days.find(x => x.id === activeDay);
+  if (!d) return;
+  const gate = getGate(d.id);
+
+  // concepts
+  const conceptsHTML = d.concepts.map(c => {
+    const body = c.isCode
+      ? `<div class="concept-code">${escHtml(c.body)}</div>`
+      : `<div class="concept-body">${escHtml(c.body)}</div>`;
+    return `<div class="concept-card"><div class="concept-title">${escHtml(c.title)}</div>${body}</div>`;
+  }).join('');
+
+  // rules
+  const rulesHTML = `<ul class="rule-list">${d.rules.map(r=>`<li>${escHtml(r)}</li>`).join('')}</ul>`;
+
+  // problems
+  const problemsHTML = d.problems.map((p,i) => `
+    <div class="problem">
+      <div class="problem-header" onclick="toggleAnswer(${d.id},${i})">
+        <span class="p-num">P${i+1}</span>
+        <span class="p-q">${escHtml(p.q)}</span>
+        <span class="p-toggle" id="tog-${d.id}-${i}">▼ answer</span>
+      </div>
+      <div class="p-answer" id="ans-${d.id}-${i}">${escHtml(p.a)}</div>
+    </div>`).join('');
+
+  // gate status
+  const gateHTML = `
+    <div class="gate-box ${gate}">
+      <div class="gate-box-title">${gate==='passed'?'✓ Gate Passed':'○ Gate Open'}</div>
+      <div class="gate-box-text">${escHtml(d.gateText)}</div>
+    </div>
+    <button class="toggle-btn" onclick="toggleGate(${d.id})">
+      ${gate==='passed'?'↩ Mark as Open':'✓ Mark as Passed'}
+    </button>
+    <div class="save-note">Gate status saved in your browser and persists across sessions.</div>`;
+
+  document.getElementById('mainPanel').innerHTML = `
+    <div class="main-header">
+      <div class="breadcrumb">${escHtml(d.week)} — ${escHtml(d.weekTitle)} › DAY ${d.id}</div>
+      <h2>${escHtml(d.title)}<span class="gate-badge ${gate}" onclick="toggleGate(${d.id})" title="Click to toggle">${gate==='passed'?'✓ GATE PASSED':'○ GATE OPEN'}</span></h2>
+    </div>
+    <div class="main-body">
+      <div class="tab-bar">
+        <div class="tab active" onclick="switchTab(this,'tab-concepts')">Concepts</div>
+        <div class="tab" onclick="switchTab(this,'tab-rules')">Key Rules</div>
+        <div class="tab" onclick="switchTab(this,'tab-problems')">Problem Set</div>
+        <div class="tab" onclick="switchTab(this,'tab-gate')">Gate Status</div>
+      </div>
+      <div class="tab-pane active" id="tab-concepts">${conceptsHTML}</div>
+      <div class="tab-pane" id="tab-rules">${rulesHTML}</div>
+      <div class="tab-pane" id="tab-problems">${problemsHTML}</div>
+      <div class="tab-pane" id="tab-gate">${gateHTML}</div>
+    </div>`;
+}
+
+function switchTab(el, id) {
+  el.closest('.tab-bar').querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function toggleAnswer(dayId, idx) {
+  const key = `${dayId}-${idx}`;
+  openAnswers[key] = !openAnswers[key];
+  document.getElementById(`ans-${dayId}-${idx}`).classList.toggle('open', openAnswers[key]);
+  document.getElementById(`tog-${dayId}-${idx}`).textContent = openAnswers[key] ? '▲ hide' : '▼ answer';
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── INIT — FETCH DATA ─────────────────────────────────────────────────────────
+async function init() {
+  try {
+    const res = await fetch('data.json?v=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    DATA = await res.json();
+
+    // populate header
+    document.getElementById('siteTitle').textContent = DATA.meta.title || 'VLSI Prep';
+    document.getElementById('siteSubtitle').textContent = DATA.meta.subtitle || '';
+    document.getElementById('phaseLabel').textContent = DATA.meta.phase || 'Phase 1';
+    document.getElementById('sPhase').textContent = DATA.meta.phase || '';
+    document.title = DATA.meta.title || 'VLSI Prep';
+
+    activeDay = DATA.days[0].id;
+    buildNav();
+    renderMain();
+  } catch(err) {
+    document.getElementById('mainPanel').innerHTML = `
+      <div class="center-msg">
+        <div style="font-size:28px;opacity:.4">⚠</div>
+        <div>Could not load data.json</div>
+        <div style="font-size:11px;opacity:.6">${err.message}</div>
+        <div style="font-size:11px;opacity:.6">Make sure data.json is in the same folder as index.html</div>
+      </div>`;
+  }
+}
+
+init();
+</script>
+</body>
+</html>
