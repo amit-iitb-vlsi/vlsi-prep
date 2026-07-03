@@ -1,0 +1,465 @@
+{
+  "meta": {
+    "title": "VLSI Placement Prep",
+    "subtitle": "M.Tech VLSI — Nvidia · Qualcomm · Digital DV",
+    "phase": "Phase 1 — Foundations (May → Sept 2026)",
+    "totalWeeks": 6
+  },
+  "days": [
+    {
+      "id": 1,
+      "week": "Week 1",
+      "weekTitle": "Verilog Foundations",
+      "title": "Event Queue & Blocking vs Non-Blocking",
+      "gate": "passed",
+      "gateText": "Explain non-blocking for sequential logic cold. Swap + shift-register trace correct. Active/NBA two-region model internalised.",
+      "concepts": [
+        {
+          "title": "The Two-Region Model",
+          "body": "At each simulation time step the simulator processes events in ordered regions — not top-to-bottom like C.\n\nActive Region — blocking assignments (=), $display, and RHS evaluation of <= happen here.\n\nNBA Region — LHS of non-blocking assignments written here, after ALL active work is done.\n\nThink of it as a notepad: a <= b reads b now, writes 'a := b_val' on the notepad. After all active work, the notepad executes."
+        },
+        {
+          "title": "The Rule That Covers Everything",
+          "body": "Non-blocking: read all RHS in active region (old values), write all LHS in NBA region.\n\nEvery <= in a clocked block sees the pre-edge state — exactly like real flip-flops where every flop samples its input before any flop drives its new output."
+        },
+        {
+          "title": "The Swap — Why <= Works",
+          "body": "always @(posedge clk) begin\n  a <= b;  // notepad: a := old_b\n  b <= a;  // notepad: b := old_a\nend\n\nBoth RHS read old values. NBA writes both. Correct swap.\nWith =: second line sees already-updated a — both become b. Swap destroyed.",
+          "isCode": true
+        },
+        {
+          "title": "Shift Register Trap",
+          "body": "// BROKEN — blocking (data races through in 1 clock)\nq1 = d; q2 = q1; q3 = q2;\n\n// CORRECT — non-blocking (one stage per clock)\nq1 <= d; q2 <= q1; q3 <= q2;",
+          "isCode": true
+        }
+      ],
+      "rules": [
+        "Sequential always @(posedge clk) → use <=",
+        "Combinational always @(*) → use =",
+        "$display runs in active region — sees pre-NBA values",
+        "Two <= to same signal in one block: last one in NBA wins"
+      ],
+      "problems": [
+        {
+          "q": "a=3, b=5. Blocking swap runs. Final a, b?",
+          "a": "Both = 5. a=b sets a to 5 immediately. Then b=a reads already-updated a=5. Swap destroyed."
+        },
+        {
+          "q": "a=3, b=5. Non-blocking swap runs. Final a, b?",
+          "a": "a=5, b=3. Both RHS read old values (active region), both LHS written in NBA. Correct swap."
+        },
+        {
+          "q": "Blocking shift register, d=1 for 3 clocks, start q1=q2=q3=0. Trace.",
+          "a": "After edge 1: q1=q2=q3=1. Data races through all stages in one clock. Same for edges 2 and 3."
+        },
+        {
+          "q": "Non-blocking shift register, same conditions. Trace.",
+          "a": "Edge 1: q1=1,q2=0,q3=0. Edge 2: q1=1,q2=1,q3=0. Edge 3: all=1. One stage advances per clock."
+        },
+        {
+          "q": "Why is always@(*) correct with = but wrong with <= for combinational logic?",
+          "a": "With <=, y<=x|c reads the OLD x (unupdated). Stale value. With =, x=a&b completes immediately so y=x|c sees the fresh x."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "week": "Week 1",
+      "weekTitle": "Verilog Foundations",
+      "title": "Intra-Assignment Delays",
+      "gate": "passed",
+      "gateText": "P1 cold — sample-before vs sample-after distinction. P3 sample-timing isolation correct. Hardware motivation (clock-to-Q) articulated.",
+      "concepts": [
+        {
+          "title": "The One Question: When is RHS Sampled?",
+          "body": "#5 a = b+c — Wait 5 units. THEN read b and c. THEN write a. RHS sampled AFTER the delay.\n\na = #5 b+c — Read b and c NOW. Freeze result. Wait 5 units. Write frozen value. RHS sampled BEFORE the delay (immediately)."
+        },
+        {
+          "title": "Hardware Motivation",
+          "body": "a = #5 b+c models a real flip-flop: captures input at clock edge (sample now), presents output after clock-to-Q delay (write later). A plain #5 a = b+c would sample AFTER the delay — no real flop does this."
+        }
+      ],
+      "rules": [
+        "#delay before = : RHS sampled after the wait",
+        "delay after = : RHS sampled now, only write is delayed",
+        "$display sees values before NBA region updates"
+      ],
+      "problems": [
+        {
+          "q": "b=2,c=3 at t=0. At t=2, b changes to 8. What is a for: (i) #5 a=b+c; (ii) a=#5 b+c?",
+          "a": "(i) RHS sampled at t=5, b=8 → a=11. (ii) RHS sampled at t=0, b=2 → a=5. Same delay, different value — different sample moment."
+        },
+        {
+          "q": "Trace: initial begin a=0; a=#3 1; #5 b=a; end",
+          "a": "t=0: sample RHS(1) for a, freeze. t=3: write a=1. t=8: sample a=1 for b, write b=1. Final: a=1, b=1."
+        },
+        {
+          "q": "Trace: initial begin a=0; #5 b=a; a=#3 1; end",
+          "a": "t=0: sample a=0 for b (intra-assign). t=3: write a=1. t=5: write b=0. Final: a=1, b=0. Order matters."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "week": "Week 1",
+      "weekTitle": "Verilog Foundations",
+      "title": "always Blocks, Sensitivity & Latch Traps",
+      "gate": "passed",
+      "gateText": "All three latch scenarios correctly classified including the non-latch trick. Default-assignment pattern generative. reg-as-flop misconception resolved.",
+      "concepts": [
+        {
+          "title": "Two always Flavours",
+          "body": "always @(posedge clk) — Edge-triggered. Infers flip-flops. Missing assignment = flop holds (correct).\n\nalways @(*) — Level-sensitive. Missing assignment = latch inferred (almost always bad)."
+        },
+        {
+          "title": "The Latch Rule",
+          "body": "In always @(*): every output must be assigned on every path through the code. Any missing path → latch inferred by synthesis."
+        },
+        {
+          "title": "Three Latch Traps + The Fix",
+          "body": "// Trap 1: incomplete if\nif (sel) y = a;  // sel=0 missing → latch\n\n// FIX: default assignment at top\nalways @(*) begin\n  y = 1'b0;  x = 1'b0;  // cover all paths\n  if (sel) begin x = a; y = b; end\nend",
+          "isCode": true
+        },
+        {
+          "title": "Clocked Block: Missing Path ≠ Latch",
+          "body": "In always @(posedge clk), a missing assignment means the flop holds its value — correct and expected. The flop IS the storage element by construction. This is the OPPOSITE of the combinational case."
+        }
+      ],
+      "rules": [
+        "always @(*) + missing path = latch (bad, unintentional)",
+        "always @(posedge clk) + missing path = flop holds (correct)",
+        "Default assignment at top of block prevents all latch traps",
+        "reg keyword = procedural variable only — block context decides hardware"
+      ],
+      "problems": [
+        {
+          "q": "Spot the latch: always @(*) begin if(en) q=d; end",
+          "a": "Latch on q. en=0 path has no assignment to q."
+        },
+        {
+          "q": "Spot the latch: case(op) 2b00:r=a+b; 2b01:r=a-b; 2b10:r=a&b; endcase",
+          "a": "Latch on r. op=2b11 not covered — r unassigned on that path."
+        },
+        {
+          "q": "Trick: always @(*) begin valid=1; if(sel) out=d1; else out=d2; end — latch?",
+          "a": "NO latch. Both if and else assign out. valid assigned unconditionally. Every path assigns every output."
+        },
+        {
+          "q": "Fix the en-based latch two ways.",
+          "a": "(a) Add else: if(en) q=d; else q=0;  (b) Default at top: always @(*) begin q=0; if(en) q=d; end"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "week": "Week 2",
+      "weekTitle": "FSM Design",
+      "title": "3-Block FSM Style",
+      "gate": "passed",
+      "gateText": "FSM Verilog generative. 3-block structure cold. Serial 2s-complementer compressed to 2 states independently. Moore→Mealy as one-block edit.",
+      "concepts": [
+        {
+          "title": "The 3-Block Style",
+          "body": "Block 1 — State Register: always_ff, <=, async reset.\nBlock 2 — Next-State Logic: always_comb, =, next_state=state default first.\nBlock 3 — Output Logic: always_comb, =, output default first.\n\nMoore: output from state only. Mealy: state + current input."
+        },
+        {
+          "title": "101 Sequence Detector (Moore)",
+          "body": "always_ff @(posedge clk or negedge rst_n) begin\n  if (!rst_n) state <= S0;\n  else        state <= next_state;\nend\nalways_comb begin\n  next_state = state;\n  case(state)\n    S0: if(x) next_state=S1;\n    S1: if(!x) next_state=S2;\n    S2: if(x) next_state=S3; else next_state=S0;\n    S3: if(x) next_state=S1; else next_state=S2;\n  endcase\nend\nalways_comb begin\n  z=1'b0; if(state==S3) z=1'b1;\nend",
+          "isCode": true
+        },
+        {
+          "title": "Moore vs Mealy",
+          "body": "Moore: output depends only on current state. ~N+1 states for N-bit pattern.\nMealy: output depends on state AND current input. ~N states — always fewer.\n\nMoore→Mealy: change only Block 3. S3 can be eliminated entirely."
+        }
+      ],
+      "rules": [
+        "Block 1: always_ff, <=, async reset at top",
+        "Block 2: always_comb, =, next_state=state default first",
+        "Block 3: always_comb, =, output default first",
+        "next_state=state default prevents latches on ALL missing paths",
+        "Mealy always uses fewer states than Moore for same function"
+      ],
+      "problems": [
+        {
+          "q": "Write the 3-block skeleton for any Moore FSM from memory.",
+          "a": "Block1: always_ff @(posedge clk or negedge rst_n) — reset to S0, else state<=next_state. Block2: always_comb — next_state=state default, then case(state). Block3: always_comb — output=0 default, if(state==OUTPUT_STATE) output=1."
+        },
+        {
+          "q": "Serial 2s-complementer FSM: how many states and what do they represent?",
+          "a": "2 states. S0: first 1 not yet seen — pass input through. S1: first 1 seen — invert all subsequent bits. Mealy machine. Single bit of state captures everything needed."
+        },
+        {
+          "q": "Spot the latch in next-state logic: always_comb begin case(state) S0:if(start)ns=S1; S1:ns=S2; S2:if(done)ns=S0; endcase end",
+          "a": "Latch on next_state. Missing: S0 when start=0, S2 when done=0, and any unlisted 4th state. Fix: add next_state=state as first line before case."
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "week": "Week 2",
+      "weekTitle": "FSM Design",
+      "title": "Async vs Sync Reset",
+      "gate": "passed",
+      "gateText": "All three scenarios correctly classified. Active-low polarity reading fixed. Recovery/removal terms lodged. Implicit-hold pattern confirmed.",
+      "concepts": [
+        {
+          "title": "Async Reset",
+          "body": "Sensitivity: @(posedge clk or negedge rst_n). Fires immediately when rst_n falls — no clock needed.\n\nPros: Works before clock stable (power-up). Built into flop primitive — no area cost.\nCons: Recovery/removal timing. Reset skew across chip."
+        },
+        {
+          "title": "Sync Reset",
+          "body": "Sensitivity: @(posedge clk) only. Reset checked inside, on clock edges only.\n\nPros: Standard STA. All flops update together.\nCons: Cannot reset without clock. Adds 2:1 mux on every flop D input."
+        },
+        {
+          "title": "Industry Pattern: Async Assert, Sync Deassert",
+          "body": "Assert asynchronously — fast, power-up safe.\nDeassert through a 2-flop synchroniser — aligned to clock, no recovery/removal risk.\n\nAll serious designs use this. Synchroniser = CDC topic (July)."
+        },
+        {
+          "title": "Recovery and Removal Times",
+          "body": "The async-reset analog of setup and hold:\nRecovery: min time reset deasserted BEFORE clock edge (like setup).\nRemoval: min time reset held AFTER clock edge (like hold)."
+        }
+      ],
+      "rules": [
+        "Async: negedge rst_n in sensitivity, if(!rst_n) in body",
+        "Sync: only posedge clk in sensitivity",
+        "Industry: async assert + sync deassert via reset synchroniser",
+        "Sync reset adds mux on D — async uses dedicated cell port (no area cost)",
+        "In clocked block: missing assignment = flop holds (NOT a latch)"
+      ],
+      "problems": [
+        {
+          "q": "Which reset: chip with PLL taking 10µs to lock after power-up?",
+          "a": "Async reset. Clock not stable for 10µs — sync reset cannot fire without a clock."
+        },
+        {
+          "q": "Which reset: internal block in SoC, same clock domain, reset from controller?",
+          "a": "Sync reset. Stable clock, internal source, simpler STA, no recovery/removal complications."
+        },
+        {
+          "q": "What is async assert, sync deassert and why is it the industry standard?",
+          "a": "Assert fires immediately (async) for power-up safety. Deassert goes through 2-flop synchroniser to align with clock — eliminates recovery/removal violations. Best of both worlds."
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "week": "Week 2",
+      "weekTitle": "FSM Design",
+      "title": "FSM Problem Types Tour",
+      "gate": "passed",
+      "gateText": "Arbiter 4-state fairness design correct with full state diagram. 2s-complementer minimal 2 states. Pattern recognition all four correct.",
+      "concepts": [
+        {
+          "title": "Sequence Detectors",
+          "body": "Detect a bit pattern in a serial stream.\n\nOverlapping: trailing bits of match can start new match.\nNon-overlapping: always return to S0 after match.\n\nWhether overlap matters depends on pattern's prefix-suffix overlap. '110' has none — two versions identical. '101' has '1' overlap — different S3 transition."
+        },
+        {
+          "title": "Bus Arbiters — 4 States",
+          "body": "IDLE_L0 (last=req0), IDLE_L1 (last=req1), GNT0, GNT1.\n\nFrom IDLE_L0: both requesting → GNT1 wins (alternation).\nFrom IDLE_L1: both → GNT0 wins.\nFrom GNT0: req0 drops → IDLE_L0 (fairness memory updated)."
+        },
+        {
+          "title": "Pattern Recognition Checklist",
+          "body": "1. Output depends on history? → FSM\n2. Spec uses modes/phases (idle/busy/done)? → FSM\n3. Pattern matched or generated? → FSM\n4. Handshake (req/grant, valid/ready)? → FSM\n\n'Technically FSM but natural as counter' (1Hz blinker) → implement as counter."
+        }
+      ],
+      "rules": [
+        "N-bit pattern: ~N states Mealy, ~N+1 states Moore",
+        "Arbiter IDLE must be split to carry fairness memory",
+        "Overlapping: check prefix-suffix overlap of pattern first",
+        "Mealy output fires on transition; Moore output fires in state"
+      ],
+      "problems": [
+        {
+          "q": "Non-overlapping 110 detector: states? Does overlapping matter for 110?",
+          "a": "4 states: S0(none),S1(saw 1),S2(saw 11),S3(matched). No difference for 110 — zero prefix-suffix overlap."
+        },
+        {
+          "q": "Why does arbiter IDLE state need to be split into IDLE_L0 and IDLE_L1?",
+          "a": "To carry fairness memory. When no grant is active, FSM still needs to remember who was last served so when both request simultaneously, the loser last time wins this time."
+        },
+        {
+          "q": "Is a rising-edge detector an FSM? Moore or Mealy?",
+          "a": "Yes — needs history. 2 states: PREV_LOW, PREV_HIGH. Mealy: output fires on transition. assign edge = ~prev & in."
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "week": "Week 2",
+      "weekTitle": "FSM Design",
+      "title": "SystemVerilog: logic, always_ff, always_comb",
+      "gate": "passed",
+      "gateText": "SV FSM rewrite generative. always_ff errors (not warns) on = inside. always_comb errors on latch inference. typedef enum both benefits confirmed.",
+      "concepts": [
+        {
+          "title": "logic Type",
+          "body": "Replaces both wire and reg almost everywhere.\nException: multi-driver nets still use wire.\n\nEliminates the misleading reg keyword that implied registers but meant 'procedural variable.'"
+        },
+        {
+          "title": "always_ff — Flip-Flop Contract",
+          "body": "always_ff @(posedge clk or negedge rst_n) begin ... end\n\nCompile-time ERROR (not warning) if:\n- Blocking = used inside\n- No edge event in sensitivity list",
+          "isCode": true
+        },
+        {
+          "title": "always_comb — Combinational Contract",
+          "body": "always_comb begin\n  next_state = state;  // required default\n  case(state) ... endcase\nend\n\nErrors/warns on latch inference. Auto-infers sensitivity list. <= illegal inside.",
+          "isCode": true
+        },
+        {
+          "title": "typedef enum — Two Synthesis Benefits",
+          "body": "typedef enum logic [1:0] {\n  S0=2'b00, S1=2'b01, S2=2'b10, S3=2'b11\n} state_t;\n\n1. Range checking: tool errors on out-of-range state values.\n2. Encoding flexibility: binary/one-hot/gray via synthesis directive.",
+          "isCode": true
+        }
+      ],
+      "rules": [
+        "always_ff ERRORS on = inside (not just warns)",
+        "always_comb ERRORS/WARNS on latch inference",
+        "always_comb auto-infers sensitivity — cannot go stale",
+        "typedef enum logic [N:0] — always specify base type",
+        "ANSI port declaration: direction+type inline in port list"
+      ],
+      "problems": [
+        {
+          "q": "always @(posedge clk) begin a=b+c; d<=e; end — what does always_ff do here?",
+          "a": "always_ff ERRORS at compile time on the blocking assignment a=b+c. Original bug: sim/synth mismatch."
+        },
+        {
+          "q": "always @(*) begin if(sel) out=d1; end — what does always_comb do?",
+          "a": "always_comb ERRORS/WARNS on latch inference (sel=0 path has no out assignment). The = is correct — required inside always_comb."
+        },
+        {
+          "q": "Two benefits of typedef enum over parameter-based state encoding?",
+          "a": "(1) Range checking: tool catches out-of-range states. (2) Encoding flexibility: synthesis chooses binary/one-hot/gray via directive."
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "week": "Week 3",
+      "weekTitle": "Digital Design",
+      "title": "Mux, Decoder, Priority Encoder",
+      "gate": "passed",
+      "gateText": "Minterm-mapping correct. casez priority order + output codes fixed. valid=1 means active+meaningful lodged.",
+      "concepts": [
+        {
+          "title": "Mux as Universal Logic Implementor",
+          "body": "Fix N-1 variables as select. For each combination, express F in terms of the remaining variable. Connect expressions to data inputs.\n\nWith ALL N variables as select (2^N:1 mux): each Di = truth table value for minterm i — just 0 or 1."
+        },
+        {
+          "title": "Decoder — Minterm Generator",
+          "body": "N-bit address → exactly one of 2^N outputs asserted. Each output = one minterm.\n\nGate count 3:8: 8 three-input AND gates + 3 inverters (or 16 two-input AND + 3 inv).\nCascading: use MSB as enable selector. Two 2:4 → one 3:8. No OR gates needed."
+        },
+        {
+          "title": "Priority Encoder with casez",
+          "body": "always_comb begin\n  valid = 1'b1;\n  casez(in)\n    4'b1???: code = 2'b11;  // I3 highest\n    4'b01??: code = 2'b10;\n    4'b001?: code = 2'b01;\n    4'b0001: code = 2'b00;\n    default: begin valid=0; code=2'b00; end\n  endcase\nend\n\nvalid=1: output meaningful.\nvalid=0: no input active — do not act on output.",
+          "isCode": true
+        }
+      ],
+      "rules": [
+        "Mux case: use {S1,S0} concatenation — never S1&S0 (bitwise AND)",
+        "Decoder Y0 active-low enable: ~EN & ~S1 & ~S0",
+        "Highest priority input → highest output code",
+        "casez ? = dont-care — first matching branch wins",
+        "valid=1: output meaningful. valid=0: no input, output garbage"
+      ],
+      "problems": [
+        {
+          "q": "Implement F(X,Y,Z)=Σm(1,2,5,7) with 4:1 mux. X=S1,Y=S0. Data inputs?",
+          "a": "D0=Z, D1=Z', D2=Z, D3=Z. For each XY combo express F in terms of Z only."
+        },
+        {
+          "q": "Why casez over case for priority encoder?",
+          "a": "casez allows ? as dont-care. 'I3=1, others dont matter' = 4b1??? in one branch. Plain case needs all 8 combinations where I3=1 listed separately."
+        },
+        {
+          "q": "valid=1 vs valid=0 — what does each mean?",
+          "a": "valid=1: at least one input asserted, output code correctly identifies winner. valid=0: no input active, output is meaningless garbage."
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "week": "Week 3",
+      "weekTitle": "Digital Design",
+      "title": "Counters: Ripple, Sync, Mod-N, Up/Down",
+      "gate": "passed",
+      "gateText": "Async-clear glitch clear. Sync advantage: check N-1 not N confirmed. Up/down trace all 10 cycles correct.",
+      "concepts": [
+        {
+          "title": "Ripple vs Synchronous",
+          "body": "Ripple: each flop clocked by previous flop output. Bits change at different times → decoding glitches.\n\nSynchronous: all flops share one clock. All bits update simultaneously. No glitches. STA-friendly."
+        },
+        {
+          "title": "Mod-N Counter — The Critical Distinction",
+          "body": "// WRONG: async-clear decode on N → state N appears as glitch\n// WRONG: sync-clear check on N → actually mod-(N+1)\n\n// CORRECT: sync-clear check on N-1\nalways_ff @(posedge clk) begin\n  if (count == N-1) count <= 0;\n  else              count <= count + 1;\nend\n// Counter NEVER visits state N",
+          "isCode": true
+        },
+        {
+          "title": "Up/Down Counter with Terminal Count",
+          "body": "always_ff @(posedge clk) begin\n  if(up) count<=(count==MAX)?0:count+1;\n  else   count<=(count==0)?MAX:count-1;\nend\nalways_comb begin\n  tc = 1'b0;\n  if(up  && count==MAX) tc=1'b1;\n  if(!up && count==0)   tc=1'b1;\nend",
+          "isCode": true
+        }
+      ],
+      "rules": [
+        "Correct mod-N: check count==N-1, not N",
+        "Async-clear mod-N: state N appears as real glitch — avoid",
+        "Counter: no 3-block FSM split needed (next-state is count±1)",
+        "TC is Moore output — combinational function of current count"
+      ],
+      "problems": [
+        {
+          "q": "Why check count==N-1 and not count==N for synchronous mod-N?",
+          "a": "Checking N-1: when count is at last valid state, next clock goes to 0. Counter never registers value N. Checking N lets counter reach N as registered value (mod-N+1) before clearing."
+        },
+        {
+          "q": "What is the async-clear glitch and why does it matter?",
+          "a": "Counter reaches N, combinational decode fires async reset, counter yanked to 0 within same cycle. State N exists briefly as real output — downstream logic can sample it spuriously. Fix: synchronous clear checking N-1."
+        },
+        {
+          "q": "Trace 3-bit up/down counter (MAX=7): start=5, up=1 for 4 cycles, then up=0 for 6 cycles.",
+          "a": "Up cycles: 6, 7(tc=1), 0, 1. Down cycles: 0(tc=1), 7(tc=1), 6, 5, 4, 3."
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "week": "Week 3",
+      "weekTitle": "Digital Design",
+      "title": "Shift Registers: SIPO, PISO, Ring, Johnson",
+      "gate": "open",
+      "gateText": "P3(c) Johnson invalid-state trace pending. P4(b) serial 2s-complement verification pending. Send answers to close.",
+      "concepts": [
+        {
+          "title": "Four Variants",
+          "body": "SIPO: q <= {serial_in, q[3:1]} — new bit enters MSB, shifts right.\nPISO: if(load) q<=parallel_in; else q<={0,q[3:1]} — load then shift out.\nRing: q <= {q[0], q[3:1]} — LSB wraps to MSB. Period=N.\nJohnson: q <= {~q[0], q[3:1]} — COMPLEMENT of LSB wraps. Period=2N."
+        },
+        {
+          "title": "Johnson Self-Correction Nuance",
+          "body": "Textbooks say Johnson counters self-correct. NOT always true.\n\nFor 3-bit Johnson, invalid states 010 and 101 form their own isolated 2-state loop: 010→101→010. They NEVER rejoin the valid sequence.\n\nAlways use reset for Johnson counters."
+        }
+      ],
+      "rules": [
+        "SIPO: q <= {serial_in, q[N-1:1]} — new bit at MSB",
+        "Ring: q <= {q[0], q[N-1:1]} — direct LSB wrap",
+        "Johnson: q <= {~q[0], q[N-1:1]} — COMPLEMENT of LSB",
+        "Ring from all-zeros: stuck forever (degenerate fixed point)",
+        "Johnson from all-zeros: valid — generates full sequence",
+        "Johnson period=2N; Ring period=N"
+      ],
+      "problems": [
+        {
+          "q": "4-bit SIPO, start=0000, input stream 1,0,1,1. Trace q after each clock.",
+          "a": "Clock1(in=1): 1000. Clock2(in=0): 0100. Clock3(in=1): 1010. Clock4(in=1): 1101."
+        },
+        {
+          "q": "3-bit Johnson from 000. Full state sequence and period?",
+          "a": "000→100→110→111→011→001→000. Period=6=2×3. Invalid states: 010 and 101."
+        },
+        {
+          "q": "3-bit Johnson enters invalid state 010. Does it self-correct?",
+          "a": "NO. 010→101→010. Oscillates forever. NEVER rejoins valid sequence. Always use reset."
+        }
+      ]
+    }
+  ]
+}
